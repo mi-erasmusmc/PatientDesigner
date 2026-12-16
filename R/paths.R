@@ -1,6 +1,6 @@
 #' Internal helper to locate where patient test sets are stored
 #' @noRd
-testSetDir <- function(path = NULL, create = TRUE) {
+testSetDir <- function(path = NULL, create = FALSE) {
   if (is.null(path)) {
     path <- tryCatch(
       testthat::test_path("testCases"),
@@ -29,7 +29,15 @@ testSetDir <- function(path = NULL, create = TRUE) {
 
   if (isTRUE(create) && !dir.exists(path)) {
     dir.create(path, recursive = TRUE, showWarnings = FALSE)
+    if (!dir.exists(path)) {
+      stop("Could not create test set directory: ", path, call. = FALSE)
+    }
   }
 
   path
+}
+
+testSetFiles <- function(path) {
+  files <- list.files(testSetDir(path), pattern = "\\.json$", full.names = TRUE)
+  basename(files[!dir.exists(files)])
 }

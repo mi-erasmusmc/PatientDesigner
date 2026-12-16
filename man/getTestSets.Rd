@@ -2,7 +2,7 @@
 % Please edit documentation in R/utilsPatientDesigner.R
 \name{getTestSets}
 \alias{getTestSets}
-\title{Useful to list available datasets in the testCases folder}
+\title{List saved JSON test sets}
 \usage{
 getTestSets(path = NULL)
 }
@@ -11,8 +11,9 @@ getTestSets(path = NULL)
 If NULL, the package resolves a default path with testthat integration.}
 }
 \value{
-A list()
+A character vector of file names without the final \code{.json}
+extension. A missing or empty directory returns \code{character(0)}.
 }
 \description{
-Useful to list available datasets in the testCases folder
+List saved JSON test sets
 }
