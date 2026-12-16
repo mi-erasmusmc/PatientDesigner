@@ -1,60 +1,85 @@
 ---
-title: "Interactive Patient Designer & Test Integration"
+title: "Use synthetic patient records in a unit test"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Interactive Patient Designer & Test Integration}
+  %\VignetteIndexEntry{Use synthetic patient records in a unit test}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r, include = FALSE}
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  comment = "#>"
-)
+```{r, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
+
+A test for an analysis can start with one synthetic patient whose
+characteristics are known. This example creates a JSON test set, checks
+the recorded values and opens the same file in the Shiny editor.
 
 ```{r setup}
 library(PatientDesigner)
 library(testthat)
 ```
 
-# Introduction
+## Create one synthetic patient
 
-Use `patientDesigner()` to edit synthetic OMOP Common Data Model (CDM) records in Shiny and save them for a `testthat` unit test.
+Use a temporary folder so that this example leaves your project unchanged.
+The JSON object has one entry for each included OMOP Common Data Model
+(CDM) table. This example uses the `person` table with one female person
+(gender concept ID `8532`) born in 1970.
 
-# Operating the Patient Designer
-
-To launch the interactive designer, execute the following command in the R console:
-
-```r
-patientDesigner()
+```{r fixture}
+cases <- tempfile()
+dir.create(cases)
+person <- data.frame(
+  person_id = 1L,
+  gender_concept_id = 8532L,
+  year_of_birth = 1970L
+)
+jsonlite::write_json(
+  list(person = person),
+  file.path(cases, "one_person.json"),
+  pretty = TRUE
+)
+getTestSets(cases)
 ```
 
-The application features:
+## Check the saved records
 
-- **Person Table:** Manage individual patient records (e.g., gender, birth year).
-- **CDM Tables:** Add and edit clinical events such as `Observation Period`, `Condition Occurrence`, `Drug Exposure`, `Measurement`, and `Procedure Occurrence`.
-- **D3 Timeline:** A visual, drag-and-drop timeline for adjusting event dates.
-- **Persistence:** Export constructed datasets as JSON files.
+Use `testthat` to check the record count and expected values. In a package
+test you can set `cases <- testthat::test_path("testCases")` to use the
+files saved from the editor.
 
-## Saving Test Sets for `testthat` Integration
-
-By default, `patientDesigner()` searches for a `tests/testthat/testCases` directory within the current project. Clicking **"Save Test Set"** in the sidebar saves the JSON file directly to this location.
-
-For this example, create a test set with one female person (gender concept ID
-`8532`) and save it as `my_test_case.json`.
-
-# Integrating with `testthat`
-
-Read the saved file in a test under `tests/testthat/`.
-
-```r
-test_that("the test set contains one female person", {
-  test_file <- testthat::test_path("testCases", "my_test_case.json")
-  test_set <- jsonlite::fromJSON(test_file)
-
+```{r test}
+test_that("the test set contains one female person born in 1970", {
+  test_set <- jsonlite::fromJSON(file.path(cases, "one_person.json"))
   expect_equal(nrow(test_set$person), 1L)
   expect_equal(test_set$person$gender_concept_id, 8532L)
+  expect_equal(test_set$person$year_of_birth, 1970L)
 })
+```
+
+## Edit the test set
+
+```{r editor}
+app <- patientDesigner(
+  path = cases,
+  visibleTables = c("observation_period", "condition_occurrence")
+)
+if (interactive()) {
+  shiny::runApp(app)
+}
+```
+
+Select the person, add an observation period and adjust its dates on the
+timeline. Choose **Save Test Set** and enter `one_person` to update the file.
+After stopping the app, run the test again to check that the demographics
+are unchanged.
+
+For a permanent example, launch `patientDesigner()` from a package with
+a `tests/testthat` directory. Saving creates `tests/testthat/testCases`
+when necessary. Keep the fixture there and place the test in
+`tests/testthat/test-patients.R`.
+
+```{r cleanup, include=FALSE}
+unlink(cases, recursive = TRUE)
 ```
