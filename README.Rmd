@@ -71,6 +71,27 @@ For a reproducible example, run
 `vignette("shiny-integration", package = "PatientDesigner")` after installing
 with `build_vignettes = TRUE`.
 
+## Moving from PatientGenerator
+
+If you used the editor in PatientGenerator, change the package prefix to
+`PatientDesigner::` for these functions. The function names stay the same.
+
+| Task | Functions in PatientDesigner |
+|---|---|
+| Edit and list test sets | `patientDesigner()`, `getTestSets()` |
+| Search a vocabulary | `hecateClient()`, `hecateSearch()` |
+| Embed the search dialog in Shiny | `conceptSearchUI()`, `conceptSearchServer()` |
+
+Keep using `PatientGenerator::patientChat` and
+`PatientGenerator::availableModels()` for generation. Existing JSON files
+can stay in the same folder. Set `publishDir = "PatientGeneratorApp"` if
+your deployment uses the previous default folder name.
+
+```r
+PatientDesigner::getTestSets(path = "testCases")
+PatientDesigner::patientDesigner(path = "testCases")
+```
+
 ## Optional chat
 
 To generate synthetic records, install PatientGenerator and set

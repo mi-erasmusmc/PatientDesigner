@@ -257,19 +257,22 @@ test_that("patientDesigner can prepare a publishable app directory", {
   expect_true(any(grepl('visibleTables = "observation_period"', app_code, fixed = TRUE)))
 })
 
-test_that("the optional chat tab loads models and saves and opens generated data", {
+test_that("the editor can reopen and edit JSON saved by PatientGenerator", {
   skip_if_not_installed("PatientGenerator")
   test_set_dir <- file.path(withr::local_tempdir(), "testCases")
   fixture <- testthat::test_path("testCases", "1_person_1_observation_period.json")
-  generator <- list(
-    prompt = function(prompt) expect_equal(prompt, "One patient"),
-    json_response = function() paste(readLines(fixture, warn = FALSE), collapse = "\n"),
-    save = function(name, path) {
-      # PatientGenerator removes the final extension before appending .json.
-      filename <- paste0(tools::file_path_sans_ext(name), ".json")
-      file.copy(fixture, file.path(path, filename))
-    }
-  )
+  # Skip provider setup and generation, keeping the real JSON and save methods.
+  generator <- R6::R6Class(
+    "FixtureChat",
+    inherit = PatientGenerator::patientChat,
+    public = list(
+      initialize = function() {},
+      prompt = function(prompt) {
+        expect_equal(prompt, "One patient")
+        self$response <- jsonlite::fromJSON(fixture, simplifyVector = FALSE)
+      }
+    )
+  )$new()
   testthat::local_mocked_bindings(
     availableModels = function() "openai-test",
     patientChat = list(new = function(model, echo) {
@@ -288,9 +291,22 @@ test_that("the optional chat tab loads models and saves and opens generated data
     session$setInputs(chat_save_name = "example.v2.json", save_chat_dataset = 1)
     expect_true(file.exists(file.path(test_set_dir, "example.v2.json")))
     expect_match(chat_status(), "Saved chat dataset")
+    expect_identical(getTestSets(test_set_dir), "example.v2")
     session$setInputs(load_chat_dataset = 1)
     expect_match(chat_status(), "Loaded chat dataset")
     expect_equal(cdm$person$data()$year_of_birth, 1958L)
+  })
+
+  editor <- patientDesigner(path = test_set_dir)
+  shiny::testServer(editor$serverFuncSource(), {
+    session$flushReact()
+    expect_identical(active_test_set(), "example.v2.json")
+    expect_equal(cdm$person$data()$year_of_birth, 1958L)
+    cdm$person$update(person_id = 1L, year_of_birth = 1960L)
+    session$setInputs(new_filename = "edited", confirm_save = 1)
+    edited <- jsonlite::fromJSON(file.path(test_set_dir, "edited.json"))
+    expect_equal(edited$person$year_of_birth, 1960L)
+    expect_equal(edited$observation_period$person_id, 1L)
   })
 })
 
