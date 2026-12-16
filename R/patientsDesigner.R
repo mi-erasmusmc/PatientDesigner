@@ -390,11 +390,6 @@ patientDesigner <- function(path = NULL,
     chat_json <- reactiveVal(NULL)
     chat_status <- reactiveVal("No chat dataset generated yet.")
     
-    # TestCases folder
-    get_test_dir <- function() {
-      testSetDir(path = path, create = TRUE)
-    }
-    
     # Create CDM object
     cdm <- cdmConstructor$new()
 
@@ -481,16 +476,12 @@ patientDesigner <- function(path = NULL,
     ##### Update saved file in sidebar
     current_files <- reactive({
       file_refresh_trigger()
-      list.files(
-        get_test_dir(),
-        pattern = "\\.json$",
-        full.names = FALSE
-      )
+      testSetFiles(path)
     })
 
     load_test_set <- function(filename) {
       result <- tryCatch(
-        cdm$loadJsonTestSet(file.path(get_test_dir(), filename)),
+        cdm$loadJsonTestSet(file.path(testSetDir(path), filename)),
         error = function(e) e
       )
 
@@ -577,18 +568,23 @@ patientDesigner <- function(path = NULL,
     observeEvent(input$confirm_save, {
       req(input$new_filename)
       
-      new_name <- paste0(
-        tools::file_path_sans_ext(input$new_filename),
-        ".json"
+      new_name <- paste0(sub("\\.json$", "", input$new_filename), ".json")
+      result <- tryCatch(
+        {
+          destination <- file.path(testSetDir(path, create = TRUE), new_name)
+          write(cdm$getCdmData(), destination)
+        },
+        warning = function(w) w,
+        error = function(e) e
       )
-      path <- file.path(
-        get_test_dir(),
-        new_name
-      )
-      write(
-        cdm$getCdmData(),
-        path
-      )
+      if (inherits(result, "condition")) {
+        showNotification(
+          glue::glue("Could not save {new_name}. {conditionMessage(result)}"),
+          type = "error",
+          duration = 8
+        )
+        return(invisible(NULL))
+      }
       
       file_refresh_trigger(file_refresh_trigger() + 1)
       active_test_set(new_name)
@@ -719,26 +715,26 @@ patientDesigner <- function(path = NULL,
         req(chat_json())
         req(input$chat_save_name)
 
-        name_without_extension <- tools::file_path_sans_ext(input$chat_save_name)
-        name <- paste0(name_without_extension, ".json")
-        path <- file.path(get_test_dir(), name)
+        name <- paste0(sub("\\.json$", "", input$chat_save_name), ".json")
         generator <- chat_generator()
         result <- tryCatch(
           {
+            directory <- testSetDir(path, create = TRUE)
+            destination <- file.path(directory, name)
             if (is.null(generator)) {
-              write(chat_json(), path)
+              write(chat_json(), destination)
             } else {
-              generator$save(
-                name = name_without_extension,
-                path = get_test_dir()
-              )
+              generator$save(name = name, path = directory)
             }
-            TRUE
+            if (!file.exists(destination) || dir.exists(destination)) {
+              stop("Could not save ", name, call. = FALSE)
+            }
           },
+          warning = function(w) w,
           error = function(e) e
         )
 
-        if (inherits(result, "error")) {
+        if (inherits(result, "condition")) {
           chat_status(conditionMessage(result))
           showNotification(
             conditionMessage(result),
@@ -749,7 +745,7 @@ patientDesigner <- function(path = NULL,
         }
 
         file_refresh_trigger(file_refresh_trigger() + 1)
-        chat_status(glue::glue("Saved chat dataset to {path}."))
+        chat_status(glue::glue("Saved chat dataset to {destination}."))
         showNotification(
           glue::glue("Saved {name}."),
           type = "message",

@@ -1,16 +1,10 @@
-#' Useful to list available datasets in the testCases folder
+#' List saved JSON test sets
 #'
 #' @param path Optional directory containing JSON test sets.
 #' If NULL, the package resolves a default path with testthat integration.
-#' @returns A list()
+#' @returns A character vector of file names without the final `.json`
+#'   extension. A missing or empty directory returns `character(0)`.
 #' @export
-#'
-#' @importFrom stringr str_remove
 getTestSets <- function(path = NULL) {
-
-  testCasesDir <- testSetDir(path = path, create = TRUE)
-
-  list.files(testCasesDir) |>
-    stringr::str_remove(".json")
-
+  tools::file_path_sans_ext(testSetFiles(path))
 }

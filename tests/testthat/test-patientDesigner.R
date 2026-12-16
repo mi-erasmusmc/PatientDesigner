@@ -28,8 +28,9 @@ test_that("patientDesigner provides a picker for all available Designer tables",
 })
 
 test_that("patientDesigner loads and highlights the first test set", {
-  test_set_dir <- tempfile("pg_cases_")
-  dir.create(test_set_dir)
+  test_set_dir <- withr::local_tempdir()
+  dir.create(file.path(test_set_dir, "unused.json"))
+  file.create(file.path(test_set_dir, "backup.json.bak"))
   path <- testthat::test_path("testCases", "1_person_1_observation_period.json")
   file.copy(path, file.path(test_set_dir, "first.json"))
 
@@ -47,6 +48,7 @@ test_that("patientDesigner loads and highlights the first test set", {
   app <- patientDesigner(path = test_set_dir)
   shiny::testServer(app$serverFuncSource(), session = mock, {
     session$flushReact()
+    expect_identical(current_files(), c("first.json", "second.json"))
     expect_identical(active_test_set(), "first.json")
     expect_match(
       output$sidebar_file_list$html,
@@ -71,6 +73,53 @@ test_that("patientDesigner loads and highlights the first test set", {
     expect_identical(active_test_set(), "second.json")
     expect_equal(fields$year_of_birth, "1985")
     expect_equal(fields$observation_period_start_date, "2012-01-01")
+  })
+})
+
+test_that("the editor creates the test set directory only on save", {
+  test_set_dir <- file.path(withr::local_tempdir(), "nested", "testCases")
+  app <- patientDesigner(path = test_set_dir)
+  shiny::testServer(app$serverFuncSource(), {
+    session$flushReact()
+    expect_identical(current_files(), character())
+    expect_false(dir.exists(test_set_dir))
+
+    cdm$person$add(year_of_birth = 1970L)
+    session$setInputs(save_current = 1)
+    expect_false(dir.exists(test_set_dir))
+    session$setInputs(new_filename = "patient.v2", confirm_save = 1)
+    expect_identical(active_test_set(), "patient.v2.json")
+    expect_identical(current_files(), "patient.v2.json")
+    saved <- jsonlite::fromJSON(file.path(test_set_dir, "patient.v2.json"))
+    expect_equal(saved$person$year_of_birth, 1970L)
+  })
+})
+
+test_that("a failed save preserves edits and the active test set", {
+  test_set_dir <- withr::local_tempdir()
+  fixture <- testthat::test_path("testCases", "1_person_1_observation_period.json")
+  file.copy(fixture, file.path(test_set_dir, "original.json"))
+
+  mock <- shiny::MockShinySession$new()
+  notification <- NULL
+  mock$sendNotification <- function(type, message) {
+    notification <<- message
+  }
+  app <- patientDesigner(path = test_set_dir)
+  shiny::testServer(app$serverFuncSource(), session = mock, {
+    session$flushReact()
+    dir.create(file.path(test_set_dir, "blocked.json"))
+    cdm$person$update(person_id = 1L, year_of_birth = 1960L)
+    session$setInputs(new_filename = "blocked", confirm_save = 1)
+    expect_false(session$isClosed())
+    expect_identical(notification$type, "error")
+    expect_match(notification$html, "blocked.json", fixed = TRUE)
+    expect_identical(active_test_set(), "original.json")
+    expect_equal(cdm$person$data()$year_of_birth, 1960L)
+
+    session$setInputs(new_filename = "retry", confirm_save = 2)
+    expect_identical(active_test_set(), "retry.json")
+    expect_true(file.exists(file.path(test_set_dir, "retry.json")))
   })
 })
 
@@ -166,12 +215,16 @@ test_that("patientDesigner can prepare a publishable app directory", {
 
 test_that("the optional chat tab loads models and saves and opens generated data", {
   skip_if_not_installed("PatientGenerator")
-  test_set_dir <- withr::local_tempdir()
+  test_set_dir <- file.path(withr::local_tempdir(), "testCases")
   fixture <- testthat::test_path("testCases", "1_person_1_observation_period.json")
   generator <- list(
     prompt = function(prompt) expect_equal(prompt, "One patient"),
     json_response = function() paste(readLines(fixture, warn = FALSE), collapse = "\n"),
-    save = function(name, path) file.copy(fixture, file.path(path, paste0(name, ".json")))
+    save = function(name, path) {
+      # PatientGenerator removes the final extension before appending .json.
+      filename <- paste0(tools::file_path_sans_ext(name), ".json")
+      file.copy(fixture, file.path(path, filename))
+    }
   )
   testthat::local_mocked_bindings(
     availableModels = function() "openai-test",
@@ -187,10 +240,28 @@ test_that("the optional chat tab loads models and saves and opens generated data
     expect_match(chat_status(), "Loaded 1")
     session$setInputs(chat_prompt = "One patient", run_patient_chat = 1)
     expect_match(chat_status(), "Dataset generated")
-    session$setInputs(chat_save_name = "example", save_chat_dataset = 1)
-    expect_true(file.exists(file.path(test_set_dir, "example.json")))
+    expect_false(dir.exists(test_set_dir))
+    session$setInputs(chat_save_name = "example.v2.json", save_chat_dataset = 1)
+    expect_true(file.exists(file.path(test_set_dir, "example.v2.json")))
+    expect_match(chat_status(), "Saved chat dataset")
     session$setInputs(load_chat_dataset = 1)
     expect_match(chat_status(), "Loaded chat dataset")
     expect_equal(cdm$person$data()$year_of_birth, 1958L)
+  })
+})
+
+test_that("chat reports a failed directory creation and keeps the generated data", {
+  skip_if_not_installed("PatientGenerator")
+  test_set_dir <- file.path(withr::local_tempdir(), "testCases")
+  file.create(test_set_dir)
+  app <- patientDesigner(path = test_set_dir, includeChat = TRUE)
+  shiny::testServer(app$serverFuncSource(), {
+    session$flushReact()
+    chat_json('{"person":[]}')
+    session$setInputs(chat_save_name = "example", save_chat_dataset = 1)
+    expect_match(chat_status(), "testCases", fixed = TRUE)
+    expect_identical(chat_json(), '{"person":[]}')
+    expect_false(session$isClosed())
+    expect_identical(current_files(), character())
   })
 })
