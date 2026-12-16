@@ -1,0 +1,3 @@
+library(PatientDesigner)
+
+patientDesigner()

@@ -1,0 +1,60 @@
+---
+title: "Interactive Patient Designer & Test Integration"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Interactive Patient Designer & Test Integration}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+```{r setup}
+library(PatientDesigner)
+library(testthat)
+```
+
+# Introduction
+
+Use `patientDesigner()` to edit synthetic OMOP Common Data Model (CDM) records in Shiny and save them for a `testthat` unit test.
+
+# Operating the Patient Designer
+
+To launch the interactive designer, execute the following command in the R console:
+
+```r
+patientDesigner()
+```
+
+The application features:
+
+- **Person Table:** Manage individual patient records (e.g., gender, birth year).
+- **CDM Tables:** Add and edit clinical events such as `Observation Period`, `Condition Occurrence`, `Drug Exposure`, `Measurement`, and `Procedure Occurrence`.
+- **D3 Timeline:** A visual, drag-and-drop timeline for adjusting event dates.
+- **Persistence:** Export constructed datasets as JSON files.
+
+## Saving Test Sets for `testthat` Integration
+
+By default, `patientDesigner()` searches for a `tests/testthat/testCases` directory within the current project. Clicking **"Save Test Set"** in the sidebar saves the JSON file directly to this location.
+
+For this example, create a test set with one female person (gender concept ID
+`8532`) and save it as `my_test_case.json`.
+
+# Integrating with `testthat`
+
+Read the saved file in a test under `tests/testthat/`.
+
+```r
+test_that("the test set contains one female person", {
+  test_file <- testthat::test_path("testCases", "my_test_case.json")
+  test_set <- jsonlite::fromJSON(test_file)
+
+  expect_equal(nrow(test_set$person), 1L)
+  expect_equal(test_set$person$gender_concept_id, 8532L)
+})
+```
