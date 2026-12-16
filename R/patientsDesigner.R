@@ -14,21 +14,43 @@ designerTableChoices <- function() {
   stats::setNames(table_names, table_labels[table_names])
 }
 
-#' `patientDesigner()` is a visual interface based on D3 to construct test datasets for the OMOP-CDM
+#' Edit synthetic OMOP Common Data Model test sets
+#'
+#' Create synthetic patients, edit clinical events on a timeline, and import
+#' or export test sets as JSON or Excel files. The editor opens the first
+#' JSON file in alphabetical order. If there are no files, it starts empty.
 #'
 #' @param path Optional folder containing JSON test sets.
-#' If NULL, default path resolution keeps testthat integration.
+#'   See [getTestSets()] for the default locations. Saving a test set creates
+#'   the folder if needed.
 #' @param makePublishable If TRUE, copy the packaged Shiny application template
-#' to `publishDir`, write an `app.R` launcher, and run the app from that folder.
+#'   to `publishDir`, write an `app.R` launcher and run the app from that folder.
+#'   An existing folder supplied in `path` is copied with all its contents.
 #' @param publishDir Directory to create for the publishable Shiny app.
 #' @param overwritePublishDir If TRUE, overwrite files in `publishDir` when it
 #' already exists.
 #' @param launch.browser Passed to `shiny::runApp()` when `makePublishable` is TRUE.
-#' @param includeChat If TRUE, include the chat tab. Requires the
-#'   PatientGenerator package.
-#' @param visibleTables Optional character vector of event tables to show when
-#' the Designer opens. `NULL` shows all supported event tables.
-#' @returns A Shiny app
+#' @param includeChat If TRUE, enable generation through the optional
+#'   PatientGenerator package. Refreshing models and submitting prompts
+#'   contact the configured model provider. Use only synthetic information.
+#' @param visibleTables Character vector of tables to show initially.
+#'   Choose from `observation_period`, `condition_occurrence`, `drug_exposure`,
+#'   `measurement`, `procedure_occurrence`, `observation`, `death`, `pregnancy`
+#'   and `fact_relationship`. The default `NULL` shows all of them.
+#' @details Vocabulary searches and automatic concept label lookups send
+#'   search terms or concept identifiers to the server configured in
+#'   [hecateClient()].
+#' @returns A `shiny.appobj` that runs when printed. With
+#'   `makePublishable = TRUE`, the function runs the app and returns
+#'   `NULL` invisibly when the app stops.
+#' @examples
+#' app <- patientDesigner(
+#'   path = tempfile(),
+#'   visibleTables = c("observation_period", "condition_occurrence")
+#' )
+#' if (interactive()) {
+#'   shiny::runApp(app)
+#' }
 #' @import r2d3 shiny bslib dplyr
 #' @importFrom stats setNames
 #' @importFrom utils tail
@@ -66,12 +88,7 @@ patientDesigner <- function(path = NULL,
       includeChat = includeChat,
       visibleTables = visibleTables
     )
-    if (launch.browser) {
-      options(shiny.launch.browser = TRUE)
-    }
-    shiny::runApp(
-      appDir = publishDir
-    )
+    runApp(appDir = publishDir, launch.browser = launch.browser)
     return(invisible(NULL))
   }
 
@@ -390,11 +407,6 @@ patientDesigner <- function(path = NULL,
     chat_json <- reactiveVal(NULL)
     chat_status <- reactiveVal("No chat dataset generated yet.")
     
-    # TestCases folder
-    get_test_dir <- function() {
-      testSetDir(path = path, create = TRUE)
-    }
-    
     # Create CDM object
     cdm <- cdmConstructor$new()
 
@@ -426,7 +438,6 @@ patientDesigner <- function(path = NULL,
     
     # Wipe clean
     observeEvent(input$new_test_set, {
-      # browser()
       cdm$reset()
       active_test_set(NULL)
       data_version(data_version() + 1)
@@ -481,16 +492,12 @@ patientDesigner <- function(path = NULL,
     ##### Update saved file in sidebar
     current_files <- reactive({
       file_refresh_trigger()
-      list.files(
-        get_test_dir(),
-        pattern = "\\.json$",
-        full.names = FALSE
-      )
+      testSetFiles(path)
     })
 
     load_test_set <- function(filename) {
       result <- tryCatch(
-        cdm$loadJsonTestSet(file.path(get_test_dir(), filename)),
+        cdm$loadJsonTestSet(file.path(testSetDir(path), filename)),
         error = function(e) e
       )
 
@@ -577,18 +584,23 @@ patientDesigner <- function(path = NULL,
     observeEvent(input$confirm_save, {
       req(input$new_filename)
       
-      new_name <- paste0(
-        tools::file_path_sans_ext(input$new_filename),
-        ".json"
+      new_name <- paste0(sub("\\.json$", "", input$new_filename), ".json")
+      result <- tryCatch(
+        {
+          destination <- file.path(testSetDir(path, create = TRUE), new_name)
+          write(cdm$getCdmData(), destination)
+        },
+        warning = function(w) w,
+        error = function(e) e
       )
-      path <- file.path(
-        get_test_dir(),
-        new_name
-      )
-      write(
-        cdm$getCdmData(),
-        path
-      )
+      if (inherits(result, "condition")) {
+        showNotification(
+          glue::glue("Could not save {new_name}. {conditionMessage(result)}"),
+          type = "error",
+          duration = 8
+        )
+        return(invisible(NULL))
+      }
       
       file_refresh_trigger(file_refresh_trigger() + 1)
       active_test_set(new_name)
@@ -719,26 +731,26 @@ patientDesigner <- function(path = NULL,
         req(chat_json())
         req(input$chat_save_name)
 
-        name_without_extension <- tools::file_path_sans_ext(input$chat_save_name)
-        name <- paste0(name_without_extension, ".json")
-        path <- file.path(get_test_dir(), name)
+        name <- paste0(sub("\\.json$", "", input$chat_save_name), ".json")
         generator <- chat_generator()
         result <- tryCatch(
           {
+            directory <- testSetDir(path, create = TRUE)
+            destination <- file.path(directory, name)
             if (is.null(generator)) {
-              write(chat_json(), path)
+              write(chat_json(), destination)
             } else {
-              generator$save(
-                name = name_without_extension,
-                path = get_test_dir()
-              )
+              generator$save(name = name, path = directory)
             }
-            TRUE
+            if (!file.exists(destination) || dir.exists(destination)) {
+              stop("Could not save ", name, call. = FALSE)
+            }
           },
+          warning = function(w) w,
           error = function(e) e
         )
 
-        if (inherits(result, "error")) {
+        if (inherits(result, "condition")) {
           chat_status(conditionMessage(result))
           showNotification(
             conditionMessage(result),
@@ -749,7 +761,7 @@ patientDesigner <- function(path = NULL,
         }
 
         file_refresh_trigger(file_refresh_trigger() + 1)
-        chat_status(glue::glue("Saved chat dataset to {path}."))
+        chat_status(glue::glue("Saved chat dataset to {destination}."))
         showNotification(
           glue::glue("Saved {name}."),
           type = "message",
@@ -1075,7 +1087,6 @@ patientDesigner <- function(path = NULL,
     syncing <- reactiveVal(FALSE)
     
     observeEvent(input$bar_start, {
-      # browser()
       syncing(TRUE)
       start_data <- input$bar_start
       type_module <- paste(
@@ -1104,9 +1115,6 @@ patientDesigner <- function(path = NULL,
       type <- update_data$type
       has_end_date <- length(cdm[[type]]$tableNameDate("end")) > 0
       end_date <- if (isTRUE(has_end_date)) update_data$end_date else NULL
-      print("END DATA:")
-      update_data$start_date %>% print()
-      end_date %>% print()
       cdm[[type]]$updateDates(
         person_id = person_id,
         event_id = event_id,

@@ -1,6 +1,6 @@
 Package: PatientDesigner
 Type: Package
-Title: Interactive Editor for Synthetic OMOP Common Data Model Test Sets
+Title: Interactive Editor for Synthetic 'OMOP' Common Data Model Test Sets
 Version: 0.1.0
 Authors@R: c(
     person("Cesar", "Barboza", , "c.barboza@mi-erasmusmc.nl", role = c("aut", "cre"), comment = c(ORCID = "0009-0002-4453-3071")),
@@ -8,17 +8,22 @@ Authors@R: c(
     person("Adam", "Black", , "black@ohdsi.org", role = "aut", comment = c(ORCID = "0000-0001-5576-8701"))
   )
 Description: Create and edit synthetic patient records for the Observational
-    Medical Outcomes Partnership (OMOP) Common Data Model using a 'shiny'
-    application. Review events on a 'D3' timeline, look up vocabulary concepts,
-    and import or export test sets as JSON or Excel files. The optional chat
-    tab uses 'PatientGenerator' to generate records from a prompt.
-License: Apache License (>= 2)
+    Medical Outcomes Partnership ('OMOP') Common Data Model in a 'shiny'
+    application. Look up vocabulary concepts, adjust event dates on a 'D3'
+    timeline and link records in the fact relationship table. Import and
+    export test sets in JSON and 'Excel' formats to test analytical code.
+    An optional chat tab uses 'PatientGenerator' to generate records from
+    natural language descriptions.
+URL: https://github.com/mi-erasmusmc/PatientDesigner
+BugReports: https://github.com/mi-erasmusmc/PatientDesigner/issues
+License: Apache License (== 2.0)
 Encoding: UTF-8
+Language: en-US
 Roxygen: list(markdown = TRUE)
 Depends:
     R (>= 4.1.0)
 Imports:
-    bslib,
+    bslib (>= 0.5.0),
     checkmate,
     data.table,
     dplyr,
@@ -30,9 +35,9 @@ Imports:
     r2d3,
     R6,
     readxl,
-    shiny,
+    shiny (>= 1.6.0),
     stringr,
-    testthat
+    testthat (>= 3.2.1)
 Suggests:
     knitr,
     PatientGenerator,

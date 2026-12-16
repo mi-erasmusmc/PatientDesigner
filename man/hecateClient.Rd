@@ -7,15 +7,30 @@
 hecateClient(baseUrl = NULL, timeoutMs = NULL, apiKey = NULL)
 }
 \arguments{
-\item{baseUrl}{Base URL of the Hecate API (default from config).}
+\item{baseUrl}{Base URL of the Hecate API (default from configuration).}
 
-\item{timeoutMs}{Timeout in milliseconds (default from config).}
+\item{timeoutMs}{Timeout in milliseconds (default from configuration).}
 
-\item{apiKey}{Optional API key for authorization (default from config).}
+\item{apiKey}{Optional API key for authorization (default from configuration).}
 }
 \value{
-A client object with class \code{hecate_client}.
+A list of class \code{hecate_client} containing \code{baseUrl}, \code{timeoutMs}
+and \code{apiKey} for use with \code{\link[=hecateSearch]{hecateSearch()}}.
 }
 \description{
-Create a Hecate API client
+Configure vocabulary searches without making a network request. Explicit
+arguments take precedence over the \code{base_url}, \code{timeout_ms} and \code{api_key}
+entries in the \code{PatientDesigner.hecate} option. If the option is unset,
+the client also recognizes \code{patientgenerator.hecate} and
+\code{PatientGenerator.hecate}.
+}
+\details{
+Missing settings use \code{HECATE_BASE_URL}, \code{HECATE_TIMEOUT_MS} and
+\code{HECATE_API_KEY}. The defaults are \verb{https://hecate.pantheon-hds.com/api},
+10000 milliseconds and no API key. A supplied key is sent as a bearer
+token to the configured server. Avoid printing clients containing a key.
+}
+\examples{
+client <- hecateClient(baseUrl = "https://example.org", apiKey = "")
+inherits(client, "hecate_client")
 }

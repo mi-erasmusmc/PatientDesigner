@@ -59,10 +59,25 @@ hecateRateLimiter <- createRateLimiter(100, 60)
 
 #' Create a Hecate API client
 #'
-#' @param baseUrl Base URL of the Hecate API (default from config).
-#' @param timeoutMs Timeout in milliseconds (default from config).
-#' @param apiKey Optional API key for authorization (default from config).
-#' @return A client object with class \code{hecate_client}.
+#' Configure vocabulary searches without making a network request. Explicit
+#' arguments take precedence over the `base_url`, `timeout_ms` and `api_key`
+#' entries in the `PatientDesigner.hecate` option. If the option is unset,
+#' the client also recognizes `patientgenerator.hecate` and
+#' `PatientGenerator.hecate`.
+#'
+#' Missing settings use `HECATE_BASE_URL`, `HECATE_TIMEOUT_MS` and
+#' `HECATE_API_KEY`. The defaults are `https://hecate.pantheon-hds.com/api`,
+#' 10000 milliseconds and no API key. A supplied key is sent as a bearer
+#' token to the configured server. Avoid printing clients containing a key.
+#'
+#' @param baseUrl Base URL of the Hecate API (default from configuration).
+#' @param timeoutMs Timeout in milliseconds (default from configuration).
+#' @param apiKey Optional API key for authorization (default from configuration).
+#' @return A list of class `hecate_client` containing `baseUrl`, `timeoutMs`
+#'   and `apiKey` for use with [hecateSearch()].
+#' @examples
+#' client <- hecateClient(baseUrl = "https://example.org", apiKey = "")
+#' inherits(client, "hecate_client")
 #' @export
 hecateClient <- function(baseUrl = NULL, timeoutMs = NULL, apiKey = NULL) {
   cfg <- getHecateConfig()
@@ -142,15 +157,15 @@ hecatePerform <- function(req) {
 #' @param conceptClassId Character(1) or NULL; optional concept class filter.
 #' @param limit Integer(1); max results (default 20, max 150).
 #' @param client Hecate client (default \code{hecateClient()}).
-#' @return Data frame of search results, or NULL if an error occurred (API error or bad response shape).
+#' @return A data frame with one row per matching concept. Columns include
+#'   `conceptId`, `conceptName`, `domainId`, `vocabularyId`, `standardConcept`
+#'   and `searchScore`. An unavailable server, invalid response or empty
+#'   result produces a warning and returns `NULL`.
 #'
 #' @examples
-#' \dontrun{
-#' # Simple search
-#' df <- hecateSearch("diabetes")
-#'
-#' # Search with filters
-#' df <- hecateSearch("hypertension", domainId = "Condition", limit = 10)
+#' # Run a live search only in an interactive session with a configured server.
+#' if (interactive() && nzchar(Sys.getenv("HECATE_BASE_URL"))) {
+#'   hecateSearch("hypertension", domainId = "Condition", limit = 10)
 #' }
 #' @export
 hecateSearch <- function(
