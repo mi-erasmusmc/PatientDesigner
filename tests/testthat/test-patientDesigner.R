@@ -168,6 +168,50 @@ test_that("patientDesigner recovers from a bad first file and preserves edits", 
   })
 })
 
+test_that("a published app respects launch.browser without changing global options", {
+  directory <- withr::local_tempdir()
+  browser <- function(...) stop("Unexpected browser launch")
+  withr::local_options(list(shiny.launch.browser = browser, browser = browser))
+  launches <- logical()
+  testthat::local_mocked_bindings(
+    runApp = function(appDir, launch.browser) {
+      expect_true(file.exists(file.path(appDir, "app.R")))
+      launches <<- c(launches, launch.browser)
+      if (launch.browser) stop("Startup failed")
+    },
+    .package = "PatientDesigner"
+  )
+
+  expect_null(patientDesigner(
+    makePublishable = TRUE, publishDir = file.path(directory, "first"),
+    launch.browser = FALSE
+  ))
+  expect_identical(getOption("shiny.launch.browser"), browser)
+  expect_error(patientDesigner(
+    makePublishable = TRUE, publishDir = file.path(directory, "second"),
+    launch.browser = TRUE
+  ), "Startup failed")
+  expect_identical(launches, c(FALSE, TRUE))
+  expect_identical(getOption("shiny.launch.browser"), browser)
+})
+
+test_that("dragging a timeline bar updates dates without printing them", {
+  test_set_dir <- withr::local_tempdir()
+  fixture <- testthat::test_path("testCases", "1_person_1_observation_period.json")
+  file.copy(fixture, file.path(test_set_dir, "example.json"))
+  app <- patientDesigner(path = test_set_dir)
+  shiny::testServer(app$serverFuncSource(), {
+    session$flushReact()
+    expect_silent(session$setInputs(bar_end = list(
+      type = "observation_period", person_id = 1L, event_id = 1L,
+      start_date = "2011-01-01", end_date = "2014-12-31"
+    )))
+    period <- cdm$observation_period$data()
+    expect_equal(period$observation_period_start_date, as.Date("2011-01-01"))
+    expect_equal(period$observation_period_end_date, as.Date("2014-12-31"))
+  })
+})
+
 test_that("patientDesigner can prepare a publishable app directory", {
   prepare_publishable <- getFromNamespace(
     "preparePublishablePatientDesigner",
