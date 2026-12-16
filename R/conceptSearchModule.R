@@ -10,6 +10,24 @@
 #'   called when user selects a concept; modal is closed after.
 #' @param placeholderText Character string used as placeholder text in the
 #'   search input field.
+#' @returns `conceptSearchUI()` returns a `shiny.tag` for the button that opens
+#'   the search dialog. `conceptSearchServer()` registers the search observers
+#'   and returns the last Shiny observer. Use `onConceptSelected` to receive
+#'   the chosen concept ID.
+#' @examples
+#' ui <- shiny::fluidPage(
+#'   conceptSearchUI("drug", "Find a drug"),
+#'   shiny::textOutput("concept")
+#' )
+#' server <- function(input, output, session) {
+#'   selected <- shiny::reactiveVal()
+#'   conceptSearchServer("drug", onConceptSelected = selected)
+#'   output$concept <- shiny::renderText(selected())
+#' }
+#' app <- shiny::shinyApp(ui, server)
+#' if (interactive()) {
+#'   shiny::runApp(app)
+#' }
 #' @name conceptSearchModule
 NULL
 
