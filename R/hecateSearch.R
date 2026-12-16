@@ -62,7 +62,7 @@ hecateRateLimiter <- createRateLimiter(100, 60)
 #' Configure vocabulary searches without making a network request. Explicit
 #' arguments take precedence over the `base_url`, `timeout_ms` and `api_key`
 #' entries in the `PatientDesigner.hecate` option. If the option is unset,
-#' the client also recognises `patientgenerator.hecate` and
+#' the client also recognizes `patientgenerator.hecate` and
 #' `PatientGenerator.hecate`.
 #'
 #' Missing settings use `HECATE_BASE_URL`, `HECATE_TIMEOUT_MS` and
@@ -70,9 +70,9 @@ hecateRateLimiter <- createRateLimiter(100, 60)
 #' 10000 milliseconds and no API key. A supplied key is sent as a bearer
 #' token to the configured server. Avoid printing clients containing a key.
 #'
-#' @param baseUrl Base URL of the Hecate API (default from config).
-#' @param timeoutMs Timeout in milliseconds (default from config).
-#' @param apiKey Optional API key for authorization (default from config).
+#' @param baseUrl Base URL of the Hecate API (default from configuration).
+#' @param timeoutMs Timeout in milliseconds (default from configuration).
+#' @param apiKey Optional API key for authorization (default from configuration).
 #' @return A list of class `hecate_client` containing `baseUrl`, `timeoutMs`
 #'   and `apiKey` for use with [hecateSearch()].
 #' @examples

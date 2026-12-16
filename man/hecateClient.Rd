@@ -7,11 +7,11 @@
 hecateClient(baseUrl = NULL, timeoutMs = NULL, apiKey = NULL)
 }
 \arguments{
-\item{baseUrl}{Base URL of the Hecate API (default from config).}
+\item{baseUrl}{Base URL of the Hecate API (default from configuration).}
 
-\item{timeoutMs}{Timeout in milliseconds (default from config).}
+\item{timeoutMs}{Timeout in milliseconds (default from configuration).}
 
-\item{apiKey}{Optional API key for authorization (default from config).}
+\item{apiKey}{Optional API key for authorization (default from configuration).}
 }
 \value{
 A list of class \code{hecate_client} containing \code{baseUrl}, \code{timeoutMs}
@@ -21,7 +21,7 @@ and \code{apiKey} for use with \code{\link[=hecateSearch]{hecateSearch()}}.
 Configure vocabulary searches without making a network request. Explicit
 arguments take precedence over the \code{base_url}, \code{timeout_ms} and \code{api_key}
 entries in the \code{PatientDesigner.hecate} option. If the option is unset,
-the client also recognises \code{patientgenerator.hecate} and
+the client also recognizes \code{patientgenerator.hecate} and
 \code{PatientGenerator.hecate}.
 }
 \details{

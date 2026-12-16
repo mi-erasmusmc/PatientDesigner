@@ -46,7 +46,7 @@ getTestSets(path = "testCases")
 
 Outside a test project, set
 `options(PatientDesigner.testSetDir = "testCases")` to choose a default
-folder. The editor also recognises `PatientGenerator.testSetDir` and
+folder. The editor also recognizes `PatientGenerator.testSetDir` and
 shares the default user data folder with PatientGenerator. Opening the
 editor and listing files leave missing folders untouched.
 
