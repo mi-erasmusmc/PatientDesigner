@@ -30,17 +30,17 @@ hecateSearch(
 \item{client}{Hecate client (default \code{hecateClient()}).}
 }
 \value{
-Data frame of search results, or NULL if an error occurred (API error or bad response shape).
+A data frame with one row per matching concept. Columns include
+\code{conceptId}, \code{conceptName}, \code{domainId}, \code{vocabularyId}, \code{standardConcept}
+and \code{searchScore}. An unavailable server, invalid response or empty
+result produces a warning and returns \code{NULL}.
 }
 \description{
 Search Hecate concepts and return results as a data frame
 }
 \examples{
-\dontrun{
-# Simple search
-df <- hecateSearch("diabetes")
-
-# Search with filters
-df <- hecateSearch("hypertension", domainId = "Condition", limit = 10)
+# Run a live search only in an interactive session with a configured server.
+if (interactive() && nzchar(Sys.getenv("HECATE_BASE_URL"))) {
+  hecateSearch("hypertension", domainId = "Condition", limit = 10)
 }
 }

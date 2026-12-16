@@ -7,8 +7,12 @@
 getTestSets(path = NULL)
 }
 \arguments{
-\item{path}{Optional directory containing JSON test sets.
-If NULL, the package resolves a default path with testthat integration.}
+\item{path}{Optional directory containing JSON test sets. With \code{NULL},
+the editor first looks for \code{testCases} under the project's \code{tests/testthat}
+directory. Outside a test project it tries the \code{PatientDesigner.testSetDir},
+\code{PatientGenerator.testSetDir} and \code{patientGenerator.testSetDir} options
+in that order. The fallback is the \code{testCases} folder in the user data
+directory shared with PatientGenerator.}
 }
 \value{
 A character vector of file names without the final \code{.json}
@@ -16,4 +20,15 @@ extension. A missing or empty directory returns \code{character(0)}.
 }
 \description{
 List saved JSON test sets
+}
+\details{
+Listing test sets never creates a directory. Only files ending
+in lowercase \code{.json} in the selected directory are included.
+}
+\examples{
+path <- tempfile()
+dir.create(path)
+writeLines('{"person":[]}', file.path(path, "example.json"))
+getTestSets(path)
+unlink(path, recursive = TRUE)
 }

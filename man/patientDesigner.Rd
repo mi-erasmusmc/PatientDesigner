@@ -2,7 +2,7 @@
 % Please edit documentation in R/patientsDesigner.R
 \name{patientDesigner}
 \alias{patientDesigner}
-\title{\code{patientDesigner()} is a visual interface based on D3 to construct test datasets for the OMOP-CDM}
+\title{Edit synthetic OMOP Common Data Model test sets}
 \usage{
 patientDesigner(
   path = NULL,
@@ -16,10 +16,12 @@ patientDesigner(
 }
 \arguments{
 \item{path}{Optional folder containing JSON test sets.
-If NULL, default path resolution keeps testthat integration.}
+See \code{\link[=getTestSets]{getTestSets()}} for the default locations. Saving a test set creates
+the folder if needed.}
 
 \item{makePublishable}{If TRUE, copy the packaged Shiny application template
-to \code{publishDir}, write an \code{app.R} launcher, and run the app from that folder.}
+to \code{publishDir}, write an \code{app.R} launcher and run the app from that folder.
+An existing folder supplied in \code{path} is copied with all its contents.}
 
 \item{publishDir}{Directory to create for the publishable Shiny app.}
 
@@ -28,15 +30,36 @@ already exists.}
 
 \item{launch.browser}{Passed to \code{shiny::runApp()} when \code{makePublishable} is TRUE.}
 
-\item{includeChat}{If TRUE, include the chat tab. Requires the
-PatientGenerator package.}
+\item{includeChat}{If TRUE, enable generation through the optional
+PatientGenerator package. Refreshing models and submitting prompts
+contact the configured model provider. Use only synthetic information.}
 
-\item{visibleTables}{Optional character vector of event tables to show when
-the Designer opens. \code{NULL} shows all supported event tables.}
+\item{visibleTables}{Character vector of tables to show initially.
+Choose from \code{observation_period}, \code{condition_occurrence}, \code{drug_exposure},
+\code{measurement}, \code{procedure_occurrence}, \code{observation}, \code{death}, \code{pregnancy}
+and \code{fact_relationship}. The default \code{NULL} shows all of them.}
 }
 \value{
-A Shiny app
+A \code{shiny.appobj} that runs when printed. With
+\code{makePublishable = TRUE}, the function runs the app and returns
+\code{NULL} invisibly when the app stops.
 }
 \description{
-\code{patientDesigner()} is a visual interface based on D3 to construct test datasets for the OMOP-CDM
+Create synthetic patients, edit clinical events on a timeline, and import
+or export test sets as JSON or Excel files. The editor opens the first
+JSON file in alphabetical order. If there are no files, it starts empty.
+}
+\details{
+Vocabulary searches and automatic concept label lookups send
+search terms or concept identifiers to the server configured in
+\code{\link[=hecateClient]{hecateClient()}}.
+}
+\examples{
+app <- patientDesigner(
+  path = tempfile(),
+  visibleTables = c("observation_period", "condition_occurrence")
+)
+if (interactive()) {
+  shiny::runApp(app)
+}
 }

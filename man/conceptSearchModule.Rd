@@ -21,6 +21,12 @@ called when user selects a concept; modal is closed after.}
 \item{placeholderText}{Character string used as placeholder text in the
 search input field.}
 }
+\value{
+\code{conceptSearchUI()} returns a \code{shiny.tag} for the button that opens
+the search dialog. \code{conceptSearchServer()} registers the search observers
+and returns the last Shiny observer. Use \code{onConceptSelected} to receive
+the chosen concept ID.
+}
 \description{
 Reusable UI and server for searching the vocabulary (Hecate) and selecting
 a concept. Shows a button that opens a modal with text input, search button,
@@ -33,3 +39,18 @@ and results in a DT table. Optional callback when a concept is selected.
 \item \code{conceptSearchServer()}: Server for the concept search modal (text input, search, DT, close).
 
 }}
+\examples{
+ui <- shiny::fluidPage(
+  conceptSearchUI("drug", "Find a drug"),
+  shiny::textOutput("concept")
+)
+server <- function(input, output, session) {
+  selected <- shiny::reactiveVal()
+  conceptSearchServer("drug", onConceptSelected = selected)
+  output$concept <- shiny::renderText(selected())
+}
+app <- shiny::shinyApp(ui, server)
+if (interactive()) {
+  shiny::runApp(app)
+}
+}
