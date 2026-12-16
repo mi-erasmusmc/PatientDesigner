@@ -66,12 +66,7 @@ patientDesigner <- function(path = NULL,
       includeChat = includeChat,
       visibleTables = visibleTables
     )
-    if (launch.browser) {
-      options(shiny.launch.browser = TRUE)
-    }
-    shiny::runApp(
-      appDir = publishDir
-    )
+    runApp(appDir = publishDir, launch.browser = launch.browser)
     return(invisible(NULL))
   }
 
@@ -421,7 +416,6 @@ patientDesigner <- function(path = NULL,
     
     # Wipe clean
     observeEvent(input$new_test_set, {
-      # browser()
       cdm$reset()
       active_test_set(NULL)
       data_version(data_version() + 1)
@@ -1071,7 +1065,6 @@ patientDesigner <- function(path = NULL,
     syncing <- reactiveVal(FALSE)
     
     observeEvent(input$bar_start, {
-      # browser()
       syncing(TRUE)
       start_data <- input$bar_start
       type_module <- paste(
@@ -1100,9 +1093,6 @@ patientDesigner <- function(path = NULL,
       type <- update_data$type
       has_end_date <- length(cdm[[type]]$tableNameDate("end")) > 0
       end_date <- if (isTRUE(has_end_date)) update_data$end_date else NULL
-      print("END DATA:")
-      update_data$start_date %>% print()
-      end_date %>% print()
       cdm[[type]]$updateDates(
         person_id = person_id,
         event_id = event_id,

@@ -237,7 +237,7 @@ test_that("death table selector refresh targets person_id", {
   cdm <- new_cdm()
   cdm$loadJsonTestSet(testthat::test_path("testCases", "beta_blocker.json"))
 
-  session <- shiny:::MockShinySession$new()
+  session <- shiny::MockShinySession$new()
   messages <- list()
   session$sendInputMessage <- function(inputId, message) {
     messages[[length(messages) + 1L]] <<- list(
