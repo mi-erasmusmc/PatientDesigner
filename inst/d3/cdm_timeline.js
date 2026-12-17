@@ -10,6 +10,8 @@ const margin = {
 };
 
 const barHeight = 32
+const handleRadius = 5
+const minBarWidth = 1
 const gap  = 12
 const axisPad = 12
 const labelPad = 8
@@ -233,8 +235,31 @@ r2d3.onRender(function(data, svg, width, height, options) {
     .attr("transform", (d,i)=>`translate(${margin.left} ${height-margin.bottom})`)
     .call(axisBottom)
 
+  // Keep the minimum width visual only. Both handles stay on their dates.
+  function positionBars(scale, row = "") {
+    const left = d => scale(new Date(d.start_date));
+    const right = d => scale(new Date(d.end_date ?? d.start_date));
+    const width = d => Math.max(minBarWidth, right(d) - left(d));
+    const handleY = (d, offset) => yScale(d.categories) + barHeight / 2 +
+      (width(d) < 2 * handleRadius ? offset : 0);
+
+    g.selectAll("rect.rectGroup" + row)
+      .attr("x", left)
+      .attr("width", width);
+
+    g.selectAll("circle.circleLeftGroup" + row)
+      .attr("cx", left)
+      .attr("cy", d => handleY(d, -handleRadius));
+
+    g.selectAll("circle.circleRightGroup" + row)
+      .attr("cx", right)
+      .attr("cy", d => handleY(d, handleRadius));
+
+    g.selectAll("text.barLabel" + row)
+      .attr("x", d => labelX(scale, d));
+  }
+
   function zooming(event) {
-    
     currentTransform = event.transform;
     const xScaleUpdated = event.transform.rescaleX(xScale)
 
@@ -244,22 +269,9 @@ r2d3.onRender(function(data, svg, width, height, options) {
     xAxisBottom
       .call(axisBottom.scale(xScaleUpdated))
 
-    g.selectAll("rect.rectGroup")
-      .attr("x", d => xScaleUpdated(new Date(d.start_date)))
-      .attr("width", d => xScaleUpdated(new Date(d.end_date)) - xScaleUpdated(new Date(d.start_date)))
-
+    positionBars(xScaleUpdated);
     g.selectAll("polygon.measurementMarker")
       .attr("points", d => trianglePoints(xScaleUpdated, d, yScale))
-
-    g.selectAll("circle.circleLeftGroup")
-      .attr('cx', d => xScaleUpdated(new Date(d.start_date)))
-
-    g.selectAll("circle.circleRightGroup")
-      .attr('cx', d => xScaleUpdated(new Date(d.end_date)))
-
-    g.selectAll("text.barLabel")
-      .attr("x", d => labelX(xScaleUpdated, d))
-
   }
 
   function dragStart(event, d) {
@@ -276,31 +288,17 @@ r2d3.onRender(function(data, svg, width, height, options) {
 
   // Standard move
   function dragMove(event, d) {
-    // console.log(event)
-    let bar = d3.select(this)
-    const width = +bar.attr("width")
+    if (!Number.isFinite(event.x) || d.start_date == null) return;
+    const scale = d3.zoomTransform(svg.node()).rescaleX(xScale);
+    const duration = new Date(d.end_date ?? d.start_date) - new Date(d.start_date);
+    const start = d3.utcDay.round(scale.invert(event.x));
+    const end = new Date(+start + duration);
+    if (!Number.isFinite(+start) || !Number.isFinite(+end) || duration < 0) return;
 
-    // Update from zoom event
-    const zoom_state = d3.zoomTransform(svg.node());
-    // Create new scale
-    const xScaleUpdated = zoom_state.rescaleX(xScale);
-
-    const end_date_position = event.x + width
-    bar.attr("x", event.x)
-    // Circle class selection
-    var row = d3.select(this).attr("class").split(/\s+/).filter(s=>s.startsWith("row_"))[0];
-    const widget = document.querySelector('.html-widget'); // or '#htmlwidget-xxxx'
-    const root = widget.shadowRoot;                        // <- key
-    // Left
-    const circleLeftSelection = ".circleLeftGroup." + row
-    d3.select(root).select(circleLeftSelection).attr('cx', event.x);
-    // Right
-    const circleRightSelection = ".circleRightGroup." + row
-    d3.select(root).select(circleRightSelection).attr('cx', end_date_position);
+    d.start_date = start;
+    d.end_date = end;
+    positionBars(scale, ".row_" + d.categories);
     hoverLine.style("display", "none");
-    // Update data
-    d.start_date = xScaleUpdated.invert(event.x)
-    d.end_date = xScaleUpdated.invert(end_date_position)
 
     let name_start_date, name_end_date;
 
@@ -326,8 +324,8 @@ r2d3.onRender(function(data, svg, width, height, options) {
     }
 
     // 3. Format the dates
-    const value_start_date = d3.timeFormat("%Y-%m-%d")(new Date(d.start_date));
-    const value_end_date = d3.timeFormat("%Y-%m-%d")(new Date(d.end_date));
+    const value_start_date = d3.utcFormat("%Y-%m-%d")(new Date(d.start_date));
+    const value_end_date = d3.utcFormat("%Y-%m-%d")(new Date(d.end_date));
 
     // 4. Update the DOM
     d3.select(name_start_date)
@@ -337,14 +335,6 @@ r2d3.onRender(function(data, svg, width, height, options) {
     d3.select(name_end_date)
       .property("value", value_end_date)
       .dispatch("change");
-
-    d3.select(root).select(".barLabel." + row)
-      .attr("x", event.x - labelPad)
-      .text(barLabel(d));
-
-/*    d3.select("#observation_period-observation_period_start_date input").property("value", value_start_date).dispatch("change");
-    d3.select("#observation_period-observation_period_end_date input").property("value", value_end_date).dispatch("change");*/
-
 
     Shiny.setInputValue(
       "bar_move",
@@ -387,37 +377,27 @@ r2d3.onRender(function(data, svg, width, height, options) {
     );
   }
 
-  // Elongation right
+  function resizeBar(event, d, side) {
+    if (!Number.isFinite(event.x) || d.start_date == null) return false;
+
+    const scale = d3.zoomTransform(svg.node()).rescaleX(xScale);
+    const candidate = d3.utcDay.round(scale.invert(event.x));
+    const start = new Date(d.start_date);
+    const end = new Date(d.end_date ?? d.start_date);
+    if (![candidate, start, end].every(date => Number.isFinite(+date))) return false;
+
+    // Clamp against the opposite date, even if the pointer jumps across the bar.
+    const date = side === "start"
+      ? new Date(Math.min(+candidate, +end))
+      : new Date(Math.max(+candidate, +start));
+    d[side + "_date"] = date;
+    positionBars(scale, ".row_" + d.categories);
+    showHoverLineAt(scale(date));
+    return true;
+  }
+
   function dragRight(event, d) {
-    let circleRight = d3.select(this)
-
-    // Update from zoom event
-    const zoom_state = d3.zoomTransform(svg.node());
-    // Create new scale
-    const xScaleUpdated = zoom_state.rescaleX(xScale);
-
-    const initial_x = circleRight.attr("cx")
-    // Elongates bar right
-    var row = d3.select(this).attr("class").split(/\s+/).filter(s=>s.startsWith("row_"))[0];
-    const widget = document.querySelector('.html-widget')
-    const root = widget.shadowRoot
-    const rectGroupSelection = ".rectGroup." + row
-//    console.log(rectGroupSelection)
-    let bar = d3.select(root).select(rectGroupSelection)
-    const initial_rect_x = +bar.attr("x")
-    const newWidth = +bar.attr("width") + event.dx
-
-    circleRight
-      .attr("cx", event.x)
-
-    bar
-      .attr("width", newWidth)
-
-    showHoverLineAt(event.x)
-
-    // Update
-    end_date_position = initial_rect_x + newWidth
-    d.end_date = xScaleUpdated.invert(end_date_position)
+    if (!resizeBar(event, d, "end")) return;
 
     let name_end_date;
 
@@ -429,14 +409,11 @@ r2d3.onRender(function(data, svg, width, height, options) {
         name_end_date = "#" + d.type + "-" + d.type + "_end_date input";
     }
 
-    const value_end_date = d3.timeFormat("%Y-%m-%d")(new Date(d.end_date));
+    const value_end_date = d3.utcFormat("%Y-%m-%d")(new Date(d.end_date));
 
     d3.select(name_end_date)
       .property("value", value_end_date)
       .dispatch("change");
-
-    d3.select(root).select(".barLabel." + row)
-      .text(barLabel(d));
 
     Shiny.setInputValue(
       "bar_move",
@@ -445,75 +422,23 @@ r2d3.onRender(function(data, svg, width, height, options) {
        );
   }
 
-  // Elongation left
   function dragLeft(event, d) {
-    let circle = d3.select(this)
-
-      // Update from zoom event
-      const zoom_state = d3.zoomTransform(svg.node());
-      // Create new scale
-      const xScaleUpdated = zoom_state.rescaleX(xScale);
-
-
-    const initial_x = +circle.attr("cx")
-    const difference_x = event.x - initial_x
-
-    // Circle elongs rect left
-    circle
-      .attr("cx", event.x)
-
-    var row = d3.select(this).attr("class").split(/\s+/).filter(s=>s.startsWith("row_"))[0];
-    const widget = document.querySelector('.html-widget')
-    const root = widget.shadowRoot
-    const rectGroupSelection = ".rectGroup." + row
-//    console.log(rectGroupSelection)
-    let bar = d3.select(root).select(rectGroupSelection)
-    const width = +bar.attr("width")
-
-    bar
-      .attr('x', event.x)
-      .attr("width", width - difference_x)
-
-    showHoverLineAt(event.x)
-
-    // Update
-    d.start_date = xScaleUpdated.invert(event.x)
-    end_date_position = event.x + width - difference_x
-    d.end_date = xScaleUpdated.invert(end_date_position)
+    if (!resizeBar(event, d, "start")) return;
 
     let name_start_date;
-
     if (d.type == "condition_occurrence") {
-      // Branch A: Special naming for conditions
-      // We make sure to assign to the same variable names used later
       name_start_date = "#condition_occurrence-condition_start_date input";
-      name_end_date = "#condition_occurrence-condition_end_date input";
-      
     } else if (d.type == "procedure_occurrence") {
-      
       name_start_date = "#procedure_occurrence-procedure_date input";
-      name_end_date = "#procedure_occurrence-procedure_end_date input";
-    
-    } else if (d.type == "measurement") {
-            
-      name_start_date = "#measurement-measurement_date input";
-
     } else {
-        // Branch B: Standard naming pattern
-        name_start_date = "#" + d.type + "-" + d.type + "_start_date input";
-        name_end_date = "#" + d.type + "-" + d.type + "_end_date input";
+      name_start_date = "#" + d.type + "-" + d.type + "_start_date input";
     }
-    const value_start_date = d3.timeFormat("%Y-%m-%d")(new Date(d.start_date));
+    const value_start_date = d3.utcFormat("%Y-%m-%d")(new Date(d.start_date));
 
     d3.select(name_start_date)
       .property("value", value_start_date)
       .dispatch("change");
 
-    d3.select(root).select(".barLabel." + row)
-      .attr("x", event.x - labelPad)
-      .text(barLabel(d));
-
-    // To Shiny
     Shiny.setInputValue(
       "bar_move",
        d,
@@ -571,7 +496,7 @@ r2d3.onRender(function(data, svg, width, height, options) {
       const xScaleUpdated = zoom_state.rescaleX(xScale);
 
       return {
-        x: xScaleUpdated(new Date(d.end_date)),
+        x: xScaleUpdated(new Date(d.end_date ?? d.start_date)),
       };
     })
     .on("start", dragStart)
@@ -598,8 +523,6 @@ r2d3.onRender(function(data, svg, width, height, options) {
     .enter()
     .append("rect")
     .attr("class", d => `rectGroup row_${d.categories}`)
-    .attr("x", d => xScale(new Date(d.start_date)))
-    .attr("width", d => xScale(new Date(d.end_date)) - xScale(new Date(d.start_date)))
     .attr("y", d => yScale(d.categories))
     .attr("height", barHeight)
     .style("fill", startColor)
@@ -649,9 +572,7 @@ r2d3.onRender(function(data, svg, width, height, options) {
     .enter()
     .append("circle")
     .attr("class", d => `circleRightGroup row_${d.categories}`)
-    .attr('r', 5)
-    .attr('cx', d => xScale(new Date(d.end_date)))
-    .attr("cy", d => yScale(d.categories) + 16)
+    .attr("r", handleRadius)
     .style("fill", startColor)
     .style("cursor", "ew-resize")
     .call(elongRight)
@@ -662,9 +583,7 @@ r2d3.onRender(function(data, svg, width, height, options) {
     .enter()
     .append("circle")
     .attr("class", d => `circleLeftGroup row_${d.categories}`)
-    .attr('r', 5)
-    .attr('cx', d => xScale(new Date(d.start_date)))
-    .attr("cy", d => yScale(d.categories) + 16)
+    .attr("r", handleRadius)
     .style("fill", startColor)
     .style("cursor", "ew-resize")
     .call(elongLeft)
@@ -683,6 +602,7 @@ r2d3.onRender(function(data, svg, width, height, options) {
   svg
     .call(zoom)
     
+  // The initial zoom event also positions bars and handles.
   svg
   .call(
     zoom.transform,

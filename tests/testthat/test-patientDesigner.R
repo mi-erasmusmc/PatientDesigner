@@ -212,6 +212,50 @@ test_that("dragging a timeline bar updates dates without printing them", {
   })
 })
 
+test_that("rejected timeline dates stay out of exports and the next drag succeeds", {
+  test_set_dir <- withr::local_tempdir()
+  fixture <- testthat::test_path("testCases", "1_person_1_observation_period.json")
+  file.copy(fixture, file.path(test_set_dir, "example.json"))
+  app <- patientDesigner(path = test_set_dir)
+  shiny::testServer(app$serverFuncSource(), {
+    session$flushReact()
+    original <- list(
+      type = "observation_period", person_id = 1L, event_id = 1L,
+      start_date = "2010-02-28", end_date = "2015-02-28"
+    )
+    for (change in list(
+      list(end_date = "2010-02-27T00:00:00.000Z"),
+      list(start_date = "2015-03-01"),
+      list(end_date = "invalid"),
+      list(end_date = NULL)
+    )) {
+      session$setInputs(bar_start = original)
+      expect_true(syncing())
+      session$setInputs(bar_end = utils::modifyList(original, change))
+      expect_false(syncing())
+      period <- cdm$observation_period$data()
+      expect_equal(period$observation_period_start_date, as.Date(original$start_date))
+      expect_equal(period$observation_period_end_date, as.Date(original$end_date))
+    }
+
+    json <- jsonlite::fromJSON(cdm$getCdmData())$observation_period
+    expect_equal(json$observation_period_start_date, original$start_date)
+    expect_equal(json$observation_period_end_date, original$end_date)
+    path <- file.path(test_set_dir, "export.xlsx")
+    cdm$writeCdmDataXlsx(path)
+    sheet <- readxl::read_xlsx(path, sheet = "observation_period")
+    expect_equal(as.Date(sheet$observation_period_start_date), as.Date(original$start_date))
+    expect_equal(as.Date(sheet$observation_period_end_date), as.Date(original$end_date))
+
+    session$setInputs(bar_start = original)
+    session$setInputs(bar_end = utils::modifyList(original, list(end_date = original$start_date)))
+    expect_false(syncing())
+    period <- cdm$observation_period$data()
+    expect_equal(period$observation_period_start_date, as.Date(original$start_date))
+    expect_equal(period$observation_period_end_date, as.Date(original$start_date))
+  })
+})
+
 test_that("patientDesigner can prepare a publishable app directory", {
   prepare_publishable <- getFromNamespace(
     "preparePublishablePatientDesigner",
