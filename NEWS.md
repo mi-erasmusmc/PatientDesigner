@@ -1,3 +1,7 @@
+# PatientDesigner 0.1.1
+
+* Timeline resize handles stop at the opposite date, keeping same-day events editable and preventing inverted dates in exports (#25).
+
 # PatientDesigner 0.1.0
 
 * Create and edit synthetic OMOP patient records in a standalone Shiny editor.

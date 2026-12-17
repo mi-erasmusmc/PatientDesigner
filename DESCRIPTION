@@ -1,7 +1,7 @@
 Package: PatientDesigner
 Type: Package
 Title: Interactive Editor for Synthetic 'OMOP' Common Data Model Test Sets
-Version: 0.1.0
+Version: 0.1.1
 Authors@R: c(
     person("Cesar", "Barboza", , "c.barboza@mi-erasmusmc.nl", role = c("aut", "cre"), comment = c(ORCID = "0009-0002-4453-3071")),
     person("Ger", "Inberg", , "g.inberg@erasmusmc.nl", role = "aut", comment = c(ORCID = "0000-0001-8993-8748")),
