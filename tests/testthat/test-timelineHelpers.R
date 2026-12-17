@@ -31,6 +31,18 @@ test_that("normalizeBarEndUpdate leaves measurement end date untouched", {
   expect_null(measurement_update$end_date)
 })
 
+test_that("timeline dates accept D3 dates and reject invalid values", {
+  parse_date <- getFromNamespace("parseBarDate", "PatientDesigner")
+  expect_equal(parse_date("2020-02-29"), as.Date("2020-02-29"))
+  expect_equal(parse_date("2020-02-29T23:59:59.999Z"), as.Date("2020-02-29"))
+  for (value in list(
+    NULL, "", NA_character_, "2020-02-30", "2020-02-29T25:00:00Z",
+    "bad", 10, c("a", "b")
+  )) {
+    expect_true(is.na(parse_date(value)))
+  }
+})
+
 test_that("formatDateColumns displays timeline dates as ISO dates", {
   timeline <- data.table::data.table(
     type = c("condition_occurrence", "drug_exposure", "measurement"),

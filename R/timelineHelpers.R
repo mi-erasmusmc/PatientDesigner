@@ -23,6 +23,16 @@ normalizeBarEndUpdate <- function(update_data) {
   update_data
 }
 
+# D3 sends either a calendar date or a Date serialized as a UTC timestamp.
+parseBarDate <- function(value) {
+  if (!is.character(value) || length(value) != 1L || is.na(value) ||
+      !grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?Z)?$", value)) {
+    return(as.Date(NA))
+  }
+  format <- if (nchar(value) == 10L) "%Y-%m-%d" else "%Y-%m-%dT%H:%M:%OSZ"
+  as.Date(value, format = format)
+}
+
 formatDateColumns <- function(data) {
   date_cols <- names(data)[
     names(data) %in% c("start_date", "end_date") |

@@ -1031,6 +1031,7 @@ patientDesigner <- function(path = NULL,
     })
     
     # CDM Data Timeline
+    timeline_reset <- reactiveVal(0L)
     cdmDataTimeline <- reactive({
       pid <- suppressWarnings(as.numeric(person_module()))
       req(!is.na(pid), length(pid) == 1)
@@ -1038,6 +1039,7 @@ patientDesigner <- function(path = NULL,
       cdm$getCdmDataTimeline() %>%
         dplyr::filter(.data$person_id == pid)
     }) %>% bindEvent(
+      timeline_reset(),
       data_version(),
       person_module(),
       observation_period_module$add_click(),
@@ -1109,31 +1111,43 @@ patientDesigner <- function(path = NULL,
     })
     
     observeEvent(input$bar_end, {
+      on.exit(syncing(FALSE), add = TRUE)
       update_data <- normalizeBarEndUpdate(input$bar_end)
       person_id <- update_data$person_id
       event_id <- update_data$event_id
       type <- update_data$type
-      has_end_date <- length(cdm[[type]]$tableNameDate("end")) > 0
-      end_date <- if (isTRUE(has_end_date)) update_data$end_date else NULL
-      cdm[[type]]$updateDates(
-        person_id = person_id,
-        event_id = event_id,
-        start_date = update_data$start_date,
-        end_date = end_date
-      )
+      table <- cdm[[type]]
+      has_end_date <- length(table$tableNameDate("end")) > 0
+      start_date <- parseBarDate(update_data$start_date)
+      end_date <- if (has_end_date) parseBarDate(update_data$end_date) else NULL
+
+      if (is.na(start_date) || (has_end_date && (is.na(end_date) || end_date < start_date))) {
+        # Restore the saved row without changing the selected patient.
+        timeline_reset(timeline_reset() + 1L)
+        saved <- table$data()
+        i <- which(saved$person_id == person_id & saved[[table$tableNameId()]] == event_id)
+        req(length(i) == 1L)
+        start_date <- saved[[table$tableNameDate("start")]][i]
+        if (has_end_date) end_date <- saved[[table$tableNameDate("end")]][i]
+      } else {
+        table$updateDates(
+          person_id = person_id,
+          event_id = event_id,
+          start_date = start_date,
+          end_date = end_date
+        )
+      }
       updateTableDatesNs(
         cdm = cdm,
         type = type,
         input_person_id = person_id,
         input_event_id = event_id,
-        start_date = update_data$start_date,
+        start_date = start_date,
         end_date = end_date,
         session = session,
         input = input,
         syncing = syncing
       )
-      syncing(FALSE)
-      
     })
     
     output$downloadTestSet <- downloadHandler(
